@@ -14,15 +14,7 @@ pub fn duration(seconds: f64) -> String {
 }
 
 fn path() -> Option<PathBuf> {
-    if cfg!(target_os = "macos") {
-        return std::env::var_os("HOME")
-            .map(|h| PathBuf::from(h).join("Library/Application Support/QuordleBot/precision"));
-    }
-    std::env::var_os("APPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .map(|p| p.join("QuordleBot").join("precision"))
+    crate::bridge::data_dir().map(|d| d.join("precision"))
 }
 
 pub fn load() -> f32 {

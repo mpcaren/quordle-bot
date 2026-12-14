@@ -1,10 +1,13 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod bridge;
 mod editor;
 mod engine;
+mod imports;
 mod pages;
 mod precision;
 mod report;
 mod review;
+mod screenshot;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -56,6 +59,8 @@ struct QuordleBot {
     track: Rc<Cell<Bounds<Pixels>>>,
     dragging: bool,
     busy: bool,
+    scanning: bool,
+    connection: Option<Result<(), String>>,
     save_failed: bool,
 }
 
@@ -90,9 +95,16 @@ impl QuordleBot {
             track: Default::default(),
             dragging: false,
             busy: false,
+            scanning: false,
+            connection: None,
             save_failed: false,
         };
-        this.start(Puzzle::sample(), cx);
+        if let Some(Ok(game)) = bridge::take_inbox() {
+            this.import_game(game, cx);
+        } else {
+            this.start(Puzzle::sample(), cx);
+        }
+        Self::watch_imports(window, cx);
         this
     }
 
@@ -193,21 +205,21 @@ impl QuordleBot {
         let k = &e.keystroke;
         let ctrl = k.modifiers.control || (cfg!(target_os = "macos") && k.modifiers.platform);
         let key = k.key.as_str();
+        if ctrl && key == "v" && matches!(self.page, Page::Game | Page::Entry) {
+            self.paste(cx);
+            return;
+        }
         match self.page {
             Page::Entry => {
                 let i = self.editor.active;
                 match key {
                     "escape" => self.go(Page::Game),
                     "enter" if ctrl || i == 12 => self.submit(cx),
-                    "v" if ctrl => {
-                        if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                            self.editor.paste(&text);
-                        }
-                    }
                     "a" if ctrl => self.editor.select(i),
                     "backspace" => self.editor.backspace(),
                     "delete" => {
                         self.editor.fields[i].clear();
+                        self.editor.flags[i] = false;
                         self.editor.select(i);
                     }
                     "up" | "left" => self.editor.select(i.saturating_sub(1)),
@@ -271,7 +283,7 @@ impl QuordleBot {
                 )
                 .when(self.sample && self.page == Page::Game && !self.busy, |d| {
                     d.child(
-                        label("Sample game", 12.5, SUB)
+                        label(if w < 960. { "Sample" } else { "Sample game" }, 12.5, SUB)
                             .bg(rgb(PANEL))
                             .rounded(px(5.))
                             .px(px(9.))
@@ -284,7 +296,7 @@ impl QuordleBot {
             bar =
                 bar.child(
                     row()
-                        .gap(px(12.))
+                        .gap(px(if w < 960. { 6. } else { 12. }))
                         .child(
                             action("precision")
                                 .px(px(10.))
@@ -301,7 +313,11 @@ impl QuordleBot {
                                 .px(px(10.))
                                 .h(px(36.))
                                 .child(icon("help", 17., SUB))
-                                .child(bold("How it works", 14., TEXT))
+                                .child(bold(
+                                    if w < 990. { "Help" } else { "How it works" },
+                                    14.,
+                                    TEXT,
+                                ))
                                 .on_click(cx.listener(|s, _, _, cx| {
                                     s.settings(Page::Help);
                                     cx.notify();
@@ -309,12 +325,24 @@ impl QuordleBot {
                         )
                         .when(self.page == Page::Game, |d| {
                             d.child(div().h(px(24.)).w(px(1.)).bg(rgb(EDGE)).mx(px(4.)))
-                                .child(button("edit", "edit", "Edit game", false).on_click(
-                                    cx.listener(|s, _, _, cx| {
-                                        s.edit(false);
-                                        cx.notify();
-                                    }),
-                                ))
+                                .child(
+                                    button("paste-game", "copy", "Paste", false)
+                                        .on_click(cx.listener(|s, _, _, cx| s.paste(cx))),
+                                )
+                                .child(
+                                    button(
+                                        "edit",
+                                        "edit",
+                                        if w < 960. { "Edit" } else { "Edit game" },
+                                        false,
+                                    )
+                                    .on_click(cx.listener(
+                                        |s, _, _, cx| {
+                                            s.edit(false);
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
                                 .child(button("new", "plus", "New game", true).on_click(
                                     cx.listener(|s, _, _, cx| {
                                         s.edit(true);
@@ -364,6 +392,11 @@ impl Render for QuordleBot {
                 ".SystemUIFont"
             })
             .track_focus(&self.focus)
+            .on_drop(cx.listener(|s, paths: &ExternalPaths, _, cx| {
+                if !s.busy {
+                    s.open_images(paths.paths(), cx);
+                }
+            }))
             .on_key_down(cx.listener(Self::on_key))
             .on_mouse_move(cx.listener(|s, e: &MouseMoveEvent, _, cx| {
                 if s.dragging && e.pressed_button == Some(MouseButton::Left) {
@@ -386,7 +419,9 @@ impl Render for QuordleBot {
                     .gap(px(16.))
                     .child(robot(54.))
                     .child(bold(
-                        if self.report.is_none() {
+                        if self.scanning {
+                            "Reading your screenshot…"
+                        } else if self.report.is_none() {
                             "Calibrating analysis…"
                         } else {
                             "Analyzing your game…"
@@ -401,7 +436,7 @@ impl Render for QuordleBot {
                             .bg(rgb(GREEN))
                             .opacity(0.55 + 0.45 * (age * 7. - i as f32 * 0.85).sin())
                     })))
-                    .when(self.timing.last > 0., |d| {
+                    .when(!self.scanning && self.timing.last > 0., |d| {
                         d.child(label(
                             format!(
                                 "Estimated time  ·  {}",
@@ -478,6 +513,11 @@ impl Render for QuordleBot {
 }
 
 fn main() {
+    if bridge::is_host_launch() {
+        bridge::run_host();
+        return;
+    }
+    bridge::hold_instance_lock();
     Application::new().with_assets(Icons).run(|cx: &mut App| {
         #[cfg(target_os = "macos")]
         {

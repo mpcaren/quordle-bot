@@ -2,7 +2,29 @@
 
 # QuordleBot
 
-QuordleBot is a native Rust and GPUI desktop app for reviewing a four-board word puzzle. All computation happens on the device. It starts with an editable sample game and saves only the precision preference.
+QuordleBot is a native Rust and GPUI desktop app for reviewing a four-board word puzzle. It starts with an editable sample game. The solver and screenshot recognition run locally.
+
+## Import a finished Classic game
+
+### One click from Chrome or Edge
+
+1. Extract the Windows package to a permanent folder or copy the Mac app to Applications. Keep the extracted `extension` folder. Launch QuordleBot 0.2.0 or later and choose **New game → Connect browser**. Repeat this step if you move the app.
+2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode**, choose **Load unpacked**, and select the `extension` folder containing `manifest.json`. Pin QuordleBot to the toolbar.
+3. Finish a Classic game on Merriam-Webster, including a practice game or a loss. With the results showing, click the QuordleBot toolbar icon. The desktop app opens the analysis automatically.
+
+If the browser can’t reach the app, click **Copy game** in the popup, then **Paste** in QuordleBot. This puts the guesses and answers on the clipboard. If the button is missing, check that the game is over and all four boards have loaded. Changes to the game page can affect extraction.
+
+**Privacy and setup.** The extension uses `activeTab` and `scripting` on click to read the finished boards and answer labels, and `nativeMessaging` to send the game to this computer. It has no background monitor or remote service. Connect browser registers the current executable for the current user in Chrome and Edge. The local host accepts only this extension’s ID. A pending game is stored in `QuordleBot/inbox.txt` under AppData/Roaming on Windows or Library/Application Support on macOS until the app picks it up. The app also stores its precision preference, connection information and process lock files. Remove the extension from the browser to stop using the connection.
+
+### Paste or drop a screenshot
+
+Capture all four finished boards with their letters and colors visible. Dismiss anything covering the tiles. Use **Paste**, Ctrl+V on Windows or Command+V on macOS, drop the file onto the window, or choose **New game → Open image**. PNG and JPEG work well. The color-only Share card cannot supply the guess letters.
+
+Check the words and choose **Analyze game**. Gold marks uncertain or corrected words and inferred solutions. On a missed board, the app suggests an answer only if one dictionary entry matches the colors. The dictionary can omit valid words.
+
+**For a loss**, capture the results panel with all four underlined answers as well. Paste the two screenshots in either order, or select both files together. QuordleBot checks the answers against every visible guess and tile color before combining them. If you only see the results panel, scroll up to capture the boards. The panel alone lacks the guess history.
+
+If recognition fails, use the original resolution, crop out unrelated content, or edit the fields manually. Screenshots stay on the device.
 
 ## Review a game
 
@@ -13,11 +35,11 @@ QuordleBot is a native Rust and GPUI desktop app for reviewing a four-board word
 
 ## Build
 
-Use current stable Rust with Cargo. Run `cargo test --locked` for the solver and input tests.
+Use current stable Rust with Cargo. Run `cargo test --locked` for solver, input, native message and screenshot tests. Run `node --test tests/extension.test.mjs` with Node 20 or later for extension tests. They use simulated pages and require no browser or account. The optional Rust test `real_screenshots` expects a local `QB_SHOTS` directory of paired `boards_ID.png` files and `game_ID.json` results from the extractor. Add matching `shot_ID.png` results panels to test pairing. Run it with `cargo test --locked --release real_screenshots -- --ignored`.
 
 ### Windows
 
-Install the Microsoft C++ build tools and Windows SDK. Run `cargo build --locked --release`, then open `target/release/quordle-bot.exe`. The word list and icon are embedded.
+Install the Microsoft C++ build tools and Windows SDK. With Python 3 installed, run `python windows/build.py` to test the release and package the app with the extension in `target/packages/QuordleBot-Windows.zip`. For the executable alone, run `cargo build --locked --release`, then open `target/release/quordle-bot.exe`. The word list, letter templates and icon are embedded.
 
 ### macOS
 

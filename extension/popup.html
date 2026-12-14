@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>QuordleBot</title>
+  <style>
+    body { margin: 0; width: 288px; padding: 20px; background: #141517; color: #f5f5f4; font: 14px/1.45 system-ui, sans-serif; }
+    header { display: flex; align-items: center; font-size: 19px; font-weight: 700; }
+    img { width: 30px; margin-right: 8px; }
+    span { color: #80d99a; }
+    h1 { margin: 17px 0 4px; font-size: 16px; }
+    p { margin: 0; color: #c6c8cb; }
+    button, textarea { width: 100%; box-sizing: border-box; border-radius: 7px; padding: 10px; margin-top: 14px; }
+    button { border: none; font: inherit; font-weight: bold; cursor: pointer; background: #80d99a; color: #141517; }
+    button:hover { background: #a2e8b5; }
+    textarea { color: inherit; background: #202225; border: 1px solid #61666a; }
+  </style>
+  <script defer src="extract.js"></script>
+  <script defer src="popup.js"></script>
+</head>
+<body>
+  <header><img src="icon.png" alt="">Quordle<span>Bot</span></header>
+  <main aria-live="polite">
+    <h1 id="title">Reading your game…</h1>
+    <p id="detail">Looking for four finished boards.</p>
+  </main>
+  <button id="copy" hidden>Copy game</button>
+  <textarea id="manual" rows="5" aria-label="Game text" readonly hidden></textarea>
+</body>
+</html>

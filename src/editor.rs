@@ -6,9 +6,43 @@ pub struct Editor {
     pub active: usize,
     pub replace: bool,
     pub error: String,
+    /// Words an import wasn't sure about, shown highlighted until edited.
+    pub flags: [bool; 13],
+    pub screenshot: Option<crate::screenshot::Scan>,
 }
 
 impl Editor {
+    pub fn from_scan(scan: crate::screenshot::Scan) -> Self {
+        let mut form = Self::from_words(&scan.guesses, &scan.answers);
+        for &i in &scan.doubtful {
+            form.flags[i] = true;
+        }
+        form.screenshot = Some(scan);
+        let focus = (9..13)
+            .find(|&i| form.fields[i].is_empty())
+            .or_else(|| form.flags.iter().position(|&v| v))
+            .unwrap_or(0);
+        form.select(focus);
+        form
+    }
+
+    pub fn add_scan(&mut self, mut scan: crate::screenshot::Scan) -> Result<(), String> {
+        if let Some(previous) = &self.screenshot
+            && previous.guesses.is_empty() != scan.guesses.is_empty()
+        {
+            let mut previous = previous.clone();
+            let n = previous.guesses.len();
+            previous.guesses.clone_from_slice(&self.fields[..n]);
+            previous.doubtful.retain(|&i| self.flags[i]);
+            if n == 0 {
+                previous.answers.clone_from_slice(&self.fields[9..]);
+            }
+            scan = previous.pair(scan)?;
+        }
+        *self = Self::from_scan(scan);
+        Ok(())
+    }
+
     pub fn from_puzzle(p: &Puzzle) -> Self {
         let mut form = Self::default();
         for (i, &g) in p.guesses.iter().enumerate() {
@@ -16,6 +50,19 @@ impl Editor {
         }
         for (i, &a) in p.answers.iter().enumerate() {
             form.fields[9 + i] = name(a);
+        }
+        form.select(0);
+        form
+    }
+
+    /// Fills the form from imported words. Extra guesses beyond nine are left out.
+    pub fn from_words(guesses: &[String], answers: &[String]) -> Self {
+        let mut form = Self::default();
+        for (field, w) in form.fields[..9].iter_mut().zip(guesses) {
+            *field = w.clone();
+        }
+        for (field, w) in form.fields[9..].iter_mut().zip(answers) {
+            *field = w.clone();
         }
         form.select(0);
         form
@@ -42,6 +89,7 @@ impl Editor {
             self.active += 1;
         }
         self.fields[self.active].push(c.to_ascii_uppercase());
+        self.flags[self.active] = false;
         self.error.clear();
     }
 
@@ -55,6 +103,7 @@ impl Editor {
             self.fields[self.active].pop();
         }
         self.replace = false;
+        self.flags[self.active] = false;
         self.error.clear();
     }
 
@@ -78,6 +127,7 @@ impl Editor {
             for (field, s) in self.fields[self.active..].iter_mut().zip(words) {
                 *field = s.to_ascii_uppercase();
             }
+            self.flags[self.active..=last].fill(false);
             self.select(last);
             self.replace = false;
         }

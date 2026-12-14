@@ -79,6 +79,8 @@ impl QuordleBot {
             )
         };
         let sections=[
+            ("Import a finished game","On the finished Classic page, click the QuordleBot extension to analyze it. To set it up, choose New game, click Connect browser and load the unpacked extension in Chrome or Edge. Reconnect if you move the app.".into()),
+            ("Use a screenshot","Capture all four boards with letters visible, then paste or drop the image here. For missed answers, add a screenshot of the four underlined results. You can also open both images together from New game. Check the highlighted words and enter any missing answers before analyzing. Color-only share cards omit the letters.".into()),
             ("Enter a game","Choose New game and enter up to nine guesses in order. Type or paste each section separately. Supply all four answers, even for a partial or lost game. The top row is boards 1 and 2. Green marks an exact match, yellow a misplaced letter and gray an unused letter.".into()),
             ("Read your report","Choose any guess or press 1–9 to review it. Use the arrow keys to move through turns and Esc to go back. Switch to the bot’s game to see a separate run on your answers. Copy results puts a spoiler-free summary on the clipboard.".into()),
             ("Skill","Each turn starts at 99. A move loses 60 points per extra expected guess compared with the bot’s best tested move, down to zero. The overall score averages turns after the opener. Tied moves can earn full credit.".into()),
@@ -101,6 +103,7 @@ impl QuordleBot {
 
     fn field(&self, i: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let active = i == self.editor.active;
+        let flagged = self.editor.flags[i];
         let field = &self.editor.fields[i];
         let elapsed = self.key_time.elapsed().as_secs_f32();
         let pop = (std::f32::consts::PI * (elapsed / 0.16).min(1.)).sin();
@@ -122,14 +125,22 @@ impl QuordleBot {
                     .justify_center()
                     .rounded(px(5.))
                     .border_1()
-                    .border_color(rgb(if active {
+                    .border_color(rgb(if flagged {
+                        GOLD
+                    } else if active {
                         GREEN
                     } else if filled {
                         0x61666a
                     } else {
                         EDGE
                     }))
-                    .bg(rgb(if cursor { 0x284b37 } else { PANEL }))
+                    .bg(rgb(if cursor {
+                        0x284b37
+                    } else if flagged {
+                        0x403622
+                    } else {
+                        PANEL
+                    }))
                     .child(bold(
                         field
                             .chars()
@@ -149,9 +160,22 @@ impl QuordleBot {
         let form = &self.editor;
         col().w(px(795.)).gap(px(14.))
             .child(row().justify_between().child(bold("Enter your game",31.,TEXT))
-                .child(action("clear").h(px(34.)).px(px(10.)).child(bold("Clear all",14.,SUB))
-                    .on_click(cx.listener(|s,_,_,cx|{s.editor=Editor::default();cx.notify();}))))
-            .child(label("Type continuously or paste a list of words into each section. Click a word to replace it.",15.,SUB))
+                .child(row().gap(px(10.))
+                    .child(button("paste","copy","Paste game",false).on_click(cx.listener(|s,_,_,cx|s.paste(cx))))
+                    .child(button("open","photo","Open image",false).on_click(cx.listener(|s,_,_,cx|s.choose_image(cx))))
+                    .child(action("clear").h(px(34.)).px(px(10.)).child(bold("Clear all",14.,SUB))
+                        .on_click(cx.listener(|s,_,_,cx|{s.editor=Editor::default();cx.notify();})))))
+            .child(if form.screenshot.is_none() {
+                label("Drop a screenshot of all four boards, paste a game, or type the words below.",15.,SUB)
+            } else if form.screenshot.as_ref().is_some_and(|s|s.guesses.is_empty()) {
+                label("Answers imported. Scroll back to the four boards and add a screenshot showing the guess letters.",15.,GOLD)
+            } else if form.flags[9..].contains(&true) {
+                label("Check gold words. Add a screenshot of the four underlined results to verify or fill missing answers.",15.,GOLD)
+            } else if form.flags.contains(&true) {
+                label("Check the gold words and fill any blanks. Gold marks uncertain readings or inferred answers.",15.,GOLD)
+            } else {
+                label("Screenshot imported. Check the words, then choose Analyze game.",15.,GREEN)
+            })
             .child(line())
             .child(row().items_start().justify_between()
                 .child(col().gap(px(4.)).child(bold("Your guesses",20.,TEXT)).child(label("In order, up to nine",14.,SUB).mb(px(8.)))
@@ -166,6 +190,17 @@ impl QuordleBot {
                     .child(row().justify_between().child(button("cancel","back","Cancel",false)
                         .on_click(cx.listener(|s,_,_,cx|{s.go(Page::Game);cx.notify();})))
                         .child(button("submit","arrow","Analyze game",true).on_click(cx.listener(|s,_,_,cx|s.submit(cx)))))
-                    .child(label(format!("{} simulations per guess    ·    About {}", count(trials(self.precision)),duration(self.timing.estimate(self.precision))),13.,SUB).text_right().mt(px(9.)))))
+                    .child(label(format!("{} simulations per guess    ·    About {}", count(trials(self.precision)),duration(self.timing.estimate(self.precision))),13.,SUB).text_right().mt(px(9.)))
+                    .child(row().gap(px(14.)).mt(px(20.))
+                        .child(button("connect","steps","Connect browser",false)
+                            .on_click(cx.listener(|s,_,_,cx|{
+                                s.connection=Some(bridge::register().map_err(|e|e.to_string()));
+                                cx.notify();
+                            })))
+                        .child(match &self.connection {
+                            Some(Ok(()))=>label("Ready. Load the unpacked QuordleBot extension in Chrome or Edge.",13.,GREEN),
+                            Some(Err(e))=>label(format!("Connection failed ({e}). Use Paste game."),13.,RED),
+                            None=>label("Enable one-click imports from the Chrome or Edge extension.",13.,SUB),
+                        }.w(px(280.))))))
     }
 }

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "QuordleBot",
+  "version": "1.0.0",
+  "description": "Send a finished Classic Quordle game to the local QuordleBot desktop analyzer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2sIiSX9r8jKAyzJiTC+k0a3BbxQBWQfXnrbD8hIuTBkueiZk8YwcynIyj6rs164JY2DHAb1NPnt0bNRk4rmmjCqAFJ2ua9liWd6uxZ8ftzDglrYa8eoTLWvHgCqE4vI+zwiV6DgQuwJuVK02D4+QZ1RmqjBke9ShawfDadU0hNRQP4M2hdqtttZKNwa5bX37Pc9XWjJ4+TRdHm2QPI+bxAI1//COzhODSCwm9wjYkWf457+cccGXoMhQh0Ea2QSVjuPQVbrL7ZWML/SswCk8b37z2H2yD0SdjlRAm0PChpWEfs7pgk8Man6dKDqij2BxFuG+L2hglqx7pj1/mJWwwQIDAQAB",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "icons": { "128": "icon.png" },
+  "action": {
+    "default_title": "Analyze this Quordle game",
+    "default_icon": "icon.png",
+    "default_popup": "popup.html"
+  }
+}

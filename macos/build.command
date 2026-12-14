@@ -52,5 +52,6 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 archive="$out/QuordleBot-macOS-${1:-universal}.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
+/usr/bin/zip -q "$archive" README.md assets/robot.svg extension/{manifest.json,icon.png,extract.js,popup.html,popup.js}
 echo "App built at $app"
 echo "Archive saved at $archive"

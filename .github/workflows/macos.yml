@@ -30,3 +30,22 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+      - name: Check the Mac app responds to the packaged extension
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, plistlib, struct, subprocess, zipfile
+
+          with zipfile.ZipFile("target/macos/QuordleBot-macOS-universal.zip") as archive:
+              key = json.loads(archive.read("extension/manifest.json"))["key"]
+              info = plistlib.loads(archive.read("QuordleBot.app/Contents/Info.plist"))
+          digest = hashlib.sha256(base64.b64decode(key)).hexdigest()
+          extension = "".join(chr(97 + int(c, 16)) for c in digest[:32])
+          message = b'{"type":"ping"}'
+          response = subprocess.check_output(
+              ["target/macos/QuordleBot.app/Contents/MacOS/QuordleBot", f"chrome-extension://{extension}/"],
+              input=struct.pack("=I", len(message)) + message, timeout=10,
+          )
+          assert struct.unpack_from("=I", response)[0] == len(response) - 4
+          assert json.loads(response[4:]) == {"ok": True, "version": info["CFBundleShortVersionString"]}
+          print("Native messaging verified for QuordleBot", info["CFBundleShortVersionString"])
+          PY
