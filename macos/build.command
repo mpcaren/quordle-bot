@@ -41,12 +41,13 @@ cp assets/QuordleBot.icns "$app/Contents/Resources/"
 plutil -lint "$app/Contents/Info.plist"
 if [[ ${#binaries[@]} -eq 2 ]]; then
     xcrun lipo -create "${binaries[@]}" -output "$exe"
-    xcrun lipo -verify_arch arm64 x86_64 "$exe"
+    # -verify_arch consumes the rest of the command line as architecture names.
+    xcrun lipo "$exe" -verify_arch arm64 x86_64
 else
     cp "${binaries[0]}" "$exe"
 fi
 chmod 755 "$exe"
-xcrun lipo -info "$exe"
+xcrun lipo "$exe" -info
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 archive="$out/QuordleBot-macOS-${1:-universal}.zip"
