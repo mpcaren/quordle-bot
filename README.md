@@ -4,6 +4,12 @@
 
 QuordleBot is a native Rust and GPUI desktop app for reviewing a four-board word puzzle. It starts with an editable sample game. The solver and screenshot recognition run locally.
 
+## Download
+
+**[macOS 12+ · Apple Silicon and Intel](https://github.com/mpcaren/quordle-bot/releases/latest/download/QuordleBot-macOS-universal.zip)** · **[Windows x64](https://github.com/mpcaren/quordle-bot/releases/latest/download/QuordleBot-Windows.zip)** · [Release notes](https://github.com/mpcaren/quordle-bot/releases/latest)
+
+Extract the ZIP before opening QuordleBot. Both downloads include the optional Chrome and Edge extension. The Mac app is ad hoc signed and has no Apple notarization, so macOS may block it. You can also [build from source](#build).
+
 ## Import a finished Classic game
 
 ### One click from Chrome or Edge
